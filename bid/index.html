@@ -23,6 +23,7 @@ const when = (d) => d ? new Date(d).toLocaleString("en-US", { month: "short", da
 async function call(a, body = {}) { const r = await fetch(API, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ a, t: T, ...body }) }); const j = await r.json().catch(() => ({ error: "Network problem. Try again." })); if (j.error) throw Object.assign(new Error(j.error), j); return j; }
 const S = { tab: "pkg", pkg: null, filt: "mine", q: "", open: null, room: null, files: {} };
 const app = $("#app");
+const KO = { Drawings: 0, Specifications: 1, Reports: 2, "Owner standards & equipment": 3 };
 const TAGN = { general: "General", civil: "Civil", offsite: "Off-site (Route 37)", landscape: "Landscape", arch: "Architectural", struct: "Structural", plumb: "Plumbing", hvac: "HVAC", elect: "Electrical & FA" };
 
 async function start() {
@@ -77,7 +78,7 @@ function mineFilter(P) { return (d) => (d.kind === "Drawings" && P.disc.includes
 function docsView(P) {
   const R = S.room, mine = mineFilter(P);
   const F = [["mine", "For this package"], ["all", "Everything"], ["Drawings", "Drawings"], ["Specifications", "Specifications"], ["Reports", "Reports"], ["Owner standards & equipment", "Owner standards"]];
-  const list = R.docs.filter((d) => S.filt === "all" ? true : S.filt === "mine" ? mine(d) : d.kind === S.filt).filter((d) => !S.q || (d.title + " " + (d.sheet || "")).toLowerCase().includes(S.q.toLowerCase()));
+  const list = R.docs.filter((d) => S.filt === "all" ? true : S.filt === "mine" ? mine(d) : d.kind === S.filt).filter((d) => !S.q || (d.title + " " + (d.sheet || "")).toLowerCase().includes(S.q.toLowerCase())).sort((a, b) => KO[a.kind] - KO[b.kind]);
   $("#body").innerHTML = `<div class="row" style="justify-content:space-between;margin-bottom:10px"><div class="chips">${F.map(([k, l]) => `<button data-f="${H(k)}" aria-pressed="${S.filt === k}">${l}</button>`).join("")}</div>
       <div class="row"><input id="dq" placeholder="Search sheets and sections" style="width:240px" value="${H(S.q)}"><button class="b" id="zipl">Download ${list.length} as zip</button></div></div><div class="prog" hidden id="zprog"><i></i></div>
     <div class="card scroll" style="padding:6px 10px"><table class="t"><thead><tr><th>Document</th><th>Type</th><th>Size</th><th></th></tr></thead><tbody>
