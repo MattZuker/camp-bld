@@ -31,7 +31,7 @@ async function chunkSlice(n, off, len) {
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url); if (url.origin !== self.location.origin || e.request.method !== "GET") return;
   let p = decodeURIComponent(url.pathname.slice(new URL(base()).pathname.length));
-  if (p === "" || p === "index.html" || p === "sw.js" || p === "k.json" || p === "m.bin" || p === "robots.txt" || /^c\d\d\.bin$/.test(p)) return;
+  if (p.startsWith("bid/") || p === "" || p === "index.html" || p === "sw.js" || p === "k.json" || p === "m.bin" || p === "robots.txt" || /^c\d\d\.bin$/.test(p)) return;
   e.respondWith((async () => {
     if (!(await ready())) return Response.redirect(base(), 302);
     const m = p === "__ch" ? null : MAN[p]; if (!m) return new Response("Not found", { status: 404 });

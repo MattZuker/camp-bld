@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow,noarchive"><meta name="referrer" content="no-referrer">
+<title>Campanelli · Bid Room</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="common.css">
+</head><body>
+<header class="band"><img src="logo.svg" alt="Campanelli" width="118" height="50">
+  <div class="proj"><b id="pname">Bid Room</b><span id="paddr">Invitation to bid</span></div>
+  <div class="who" id="who"></div></header>
+<main id="app"><p class="dim">Loading…</p></main>
+<footer>Campanelli bid room. Documents are confidential and for bidding this project only. Questions go to Campanelli through the Questions tab.</footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script>
+const API = "https://ubjxviuldzkvmrhxgvnn.supabase.co/functions/v1/bidroom";
+const T = new URLSearchParams(location.hash.slice(1)).get("t") || (()=>{ try { return sessionStorage.getItem("cbr.t"); } catch(e){ return null; } })();
+if (T) { try { sessionStorage.setItem("cbr.t", T); } catch(e){} if (location.hash) history.replaceState(null, "", location.pathname); }
+const $ = (s, el = document) => el.querySelector(s);
+const H = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const money = (n) => n == null ? "" : "$" + Number(n).toLocaleString("en-US", { maximumFractionDigits: 0 });
+const mb = (n) => (n / 1048576).toFixed(n > 10485760 ? 0 : 1) + " MB";
+const when = (d) => d ? new Date(d).toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" }) : "";
+async function call(a, body = {}) { const r = await fetch(API, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ a, t: T, ...body }) }); const j = await r.json().catch(() => ({ error: "Network problem. Try again." })); if (j.error) throw Object.assign(new Error(j.error), j); return j; }
+const S = { tab: "pkg", pkg: null, filt: "mine", q: "", open: null, room: null, files: {} };
+const app = $("#app");
+const TAGN = { general: "General", civil: "Civil", offsite: "Off-site (Route 37)", landscape: "Landscape", arch: "Architectural", struct: "Structural", plumb: "Plumbing", hvac: "HVAC", elect: "Electrical & FA" };
+
+async function start() {
+  if (!T) { app.innerHTML = `<div class="card"><h1>Bid room</h1><p>Open this page from the invitation link Campanelli sent you.</p></div>`; return; }
+  try { S.open = await call("open"); } catch (e) { app.innerHTML = `<div class="card"><h1>Bid room</h1><p>${H(e.message)}</p></div>`; return; }
+  const o = S.open; $("#pname").textContent = o.project.name; $("#paddr").textContent = o.project.address + " · " + o.project.set;
+  $("#who").innerHTML = `${H(o.bidder.company)}<br>${H(o.bidder.contact || o.bidder.email || "")}`;
+  if (!o.nda.signed) return ndaView();
+  await loadRoom();
+}
+function ndaView() {
+  const o = S.open;
+  if (!o.nda.text) { app.innerHTML = `<div class="card"><h1>Almost ready</h1><p>Campanelli is finishing the confidentiality agreement for this project. You'll be able to sign and open the documents from this same link shortly.</p></div>`; return; }
+  app.innerHTML = `<div class="grid" style="max-width:860px">
+    <div><h1>Invitation to bid</h1><p>${H(o.bidder.company)} is invited to bid ${o.packages.map((p) => `<b>${H(p.name)}</b>`).join(", ")} on ${H(o.project.name)}. Sign the confidentiality agreement below to open the scope, drawings, specifications and bid form.</p></div>
+    <div class="card"><h2>Confidentiality agreement</h2><div class="nda">${H(o.nda.text)}</div>
+      <div class="f2" style="margin-top:16px"><div><label>Full name</label><input id="n_name" autocomplete="name" value="${H(o.bidder.contact || "")}"></div><div><label>Title</label><input id="n_title" autocomplete="organization-title"></div>
+        <div><label>Company</label><input id="n_co" autocomplete="organization" value="${H(o.bidder.company)}"></div><div><label>Email</label><input id="n_email" type="email" autocomplete="email" value="${H(o.bidder.email || "")}"></div></div>
+      <label class="row" style="margin:14px 0;color:var(--ink);font-size:14px;align-items:flex-start;gap:8px"><input id="n_ok" type="checkbox" style="width:auto;margin-top:3px"> I have read this agreement, I agree to it for the company named above, and I'm authorized to sign for that company. Typing my name is my electronic signature.</label>
+      <div class="row"><button class="b pri" id="n_sign">Sign and continue</button><span class="dim s">Version ${H(o.nda.version)}</span></div><div id="n_msg"></div></div></div>`;
+  $("#n_sign").onclick = async () => { const b = $("#n_sign"); b.disabled = true;
+    try { await call("sign", { name: $("#n_name").value, title: $("#n_title").value, company: $("#n_co").value, email: $("#n_email").value, agree: $("#n_ok").checked }); S.open = await call("open"); await loadRoom(); }
+    catch (e) { $("#n_msg").innerHTML = `<div class="msg">${H(e.message)}</div>`; b.disabled = false; } };
+}
+async function loadRoom() { try { S.room = await call("room"); } catch (e) { app.innerHTML = `<div class="card">${H(e.message)}</div>`; return; } if (!S.pkg) S.pkg = S.room.packages[0]?.id; render(); }
+function pk() { return S.room.packages.find((p) => p.id === S.pkg) || S.room.packages[0]; }
+function render() {
+  const R = S.room, P = pk(); if (!P) { app.innerHTML = `<div class="card">No packages on this invitation.</div>`; return; }
+  const sel = R.packages.length > 1 ? `<select id="pksel" style="width:auto;min-width:280px">${R.packages.map((p) => `<option value="${p.id}" ${p.id === P.id ? "selected" : ""}>${H(p.name)}</option>`).join("")}</select>` : `<b>${H(P.name)}</b>`;
+  const tabs = [["pkg", "Scope"], ["docs", "Documents"], ["qa", "Questions" + (R.questions.length ? ` (${R.questions.filter((q) => q.package_id === P.id).length})` : "")], ["bid", "Submit bid"]];
+  app.innerHTML = `<div class="row" style="justify-content:space-between"><div><div class="dim s">Bid package</div>${sel}</div>
+      <div class="row">${P.due_at ? `<span class="pill warn">Bid due ${H(when(P.due_at))}</span>` : `<span class="pill">Bid due date: to be confirmed</span>`}
+      <span class="s dim">Signed by ${H(R.sig.signer_name)} · ${H(when(R.sig.signed_at))}</span></div></div>
+    <nav class="tabs">${tabs.map(([k, l]) => `<button data-tab="${k}" aria-current="${S.tab === k}">${l}</button>`).join("")}</nav><div id="body"></div>`;
+  $("#pksel") && ($("#pksel").onchange = (e) => { S.pkg = e.target.value; render(); });
+  app.querySelectorAll("[data-tab]").forEach((b) => b.onclick = () => { S.tab = b.dataset.tab; render(); });
+  ({ pkg: scopeView, docs: docsView, qa: qaView, bid: bidView })[S.tab](P);
+}
+function scopeView(P) {
+  const groups = {}; for (const s of P.scope) (groups[s.div] = groups[s.div] || []).push(s);
+  $("#body").innerHTML = `<div class="grid" style="grid-template-columns:minmax(0,2fr) minmax(0,1fr);align-items:start" id="sg">
+    <div class="card"><h2>${H(P.name)}</h2><p class="dim s">Campanelli's scope of work for this package. The Bid Set drawings and specifications govern; price everything they show for your trade, and list anything you exclude.</p>
+      ${Object.entries(groups).map(([d, items]) => `<h3>Division ${H(d)}</h3><ul style="margin:0;padding-left:20px">${items.map((i) => `<li>${H(i.t)}${i.ref ? ` <span class="dim s">(${H(i.ref)})</span>` : ""}</li>`).join("")}</ul>`).join("")}</div>
+    <div class="grid"><div class="card"><h2>Will you bid?</h2><p class="s dim">Let us know early so we can line up coverage.</p>
+      <div class="row"><button class="b ${P.intent === "bid" ? "go" : ""}" data-int="bid">${P.intent === "bid" ? "✓ " : ""}We'll bid</button><button class="b ${P.intent === "no_bid" ? "pri" : ""}" data-int="no_bid">${P.intent === "no_bid" ? "✓ " : ""}Not bidding</button></div></div>
+      <div class="card"><h2>Drawings for this trade</h2><p class="s">${P.disc.map((d) => TAGN[d] || d).join(", ")}. The full Bid Set is available under Documents.</p><button class="b" id="zipmine">Download these drawings (zip)</button><div class="prog" hidden id="zprog"><i></i></div></div></div></div>`;
+  if (innerWidth < 760) $("#sg").style.gridTemplateColumns = "1fr";
+  $("#body").querySelectorAll("[data-int]").forEach((b) => b.onclick = async () => { let why = ""; await call("intent", { pkg: P.id, v: b.dataset.int, why }); P.intent = b.dataset.int; render(); });
+  $("#zipmine").onclick = () => zipDocs(S.room.docs.filter((d) => d.kind === "Drawings" && P.disc.includes(d.tag)), `Honda-Braintree-${P.id}-drawings.zip`);
+}
+function mineFilter(P) { return (d) => (d.kind === "Drawings" && P.disc.includes(d.tag)) || (d.kind === "Specifications" && (d.divs.some((x) => P.divs.includes(x)) || /^0[01]$/.test(d.divs[0] || ""))); }
+function docsView(P) {
+  const R = S.room, mine = mineFilter(P);
+  const F = [["mine", "For this package"], ["all", "Everything"], ["Drawings", "Drawings"], ["Specifications", "Specifications"], ["Reports", "Reports"], ["Owner standards & equipment", "Owner standards"]];
+  const list = R.docs.filter((d) => S.filt === "all" ? true : S.filt === "mine" ? mine(d) : d.kind === S.filt).filter((d) => !S.q || (d.title + " " + (d.sheet || "")).toLowerCase().includes(S.q.toLowerCase()));
+  $("#body").innerHTML = `<div class="row" style="justify-content:space-between;margin-bottom:10px"><div class="chips">${F.map(([k, l]) => `<button data-f="${H(k)}" aria-pressed="${S.filt === k}">${l}</button>`).join("")}</div>
+      <div class="row"><input id="dq" placeholder="Search sheets and sections" style="width:240px" value="${H(S.q)}"><button class="b" id="zipl">Download ${list.length} as zip</button></div></div><div class="prog" hidden id="zprog"><i></i></div>
+    <div class="card scroll" style="padding:6px 10px"><table class="t"><thead><tr><th>Document</th><th>Type</th><th>Size</th><th></th></tr></thead><tbody>
+      ${list.map((d) => `<tr><td>${H(d.title)}</td><td class="s dim">${H(d.kind === "Drawings" ? TAGN[d.tag] || d.folder : d.folder || d.kind)}</td><td class="s dim">${mb(d.size)}</td><td style="white-space:nowrap"><button class="b sm" data-view="${d.id}">View</button> <button class="b sm" data-dl="${d.id}">Download</button></td></tr>`).join("") || `<tr><td colspan="4" class="dim">Nothing matches.</td></tr>`}</tbody></table></div>
+    <p class="s dim">Bid Set (CDs) dated 11/19–11/20/2026. Addenda will appear here and you'll be told when they post.</p>`;
+  $("#body").querySelectorAll("[data-f]").forEach((b) => b.onclick = () => { S.filt = b.dataset.f; docsView(P); });
+  $("#dq").oninput = (e) => { S.q = e.target.value; const pos = e.target.selectionStart; docsView(P); const n = $("#dq"); n.focus(); n.setSelectionRange(pos, pos); };
+  $("#body").querySelectorAll("[data-dl]").forEach((b) => b.onclick = () => getDoc(b.dataset.dl, false, b));
+  $("#body").querySelectorAll("[data-view]").forEach((b) => b.onclick = () => getDoc(b.dataset.view, true, b));
+  $("#zipl").onclick = () => zipDocs(list, `Honda-Braintree-${S.filt === "mine" ? P.id : "documents"}.zip`);
+}
+async function fetchDoc(id, view) {
+  const k = await call("doc", { id, view }); const r = await fetch(k.url); if (!r.ok) throw new Error("Download failed (" + r.status + ")");
+  const ct = new Uint8Array(await r.arrayBuffer()); const key = await crypto.subtle.importKey("raw", Uint8Array.from(atob(k.k), (c) => c.charCodeAt(0)), "AES-GCM", false, ["decrypt"]);
+  const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: Uint8Array.from(atob(k.iv), (c) => c.charCodeAt(0)) }, key, ct); return { blob: new Blob([pt], { type: k.mime }), name: k.fname };
+}
+function save(blob, name) { const u = URL.createObjectURL(blob), a = document.createElement("a"); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); }
+async function getDoc(id, view, btn) {
+  const w = view ? window.open("", "_blank") : null; const t = btn.textContent; btn.disabled = true; btn.textContent = "…";
+  try { const d = await fetchDoc(id, view); if (w) { w.location = URL.createObjectURL(d.blob); } else save(d.blob, d.name); }
+  catch (e) { if (w) w.close(); alertBox(e.message); } finally { btn.disabled = false; btn.textContent = t; }
+}
+async function zipDocs(list, name) {
+  if (!list.length) return; if (list.length > 60 && !window.__zipok) { window.__zipok = true; alertBox(`That's ${list.length} files (${mb(list.reduce((a, d) => a + d.size, 0))}). Click again to start.`); return; }
+  const z = new JSZip(), pr = $("#zprog"), bar = pr && pr.firstElementChild; if (pr) pr.hidden = false; let n = 0;
+  const q = list.slice(); const work = async () => { while (q.length) { const d = q.shift(); const f = await fetchDoc(d.id, false); z.file((d.kind === "Drawings" ? "Drawings/" : d.kind + "/") + f.name, f.blob); n++; if (bar) bar.style.width = (100 * n / list.length) + "%"; } };
+  try { await Promise.all([work(), work(), work()]); save(await z.generateAsync({ type: "blob" }), name); } catch (e) { alertBox(e.message); } finally { if (pr) setTimeout(() => (pr.hidden = true), 1500); }
+}
+function alertBox(m) { const d = document.createElement("div"); d.className = "msg"; d.textContent = m; $("#body").prepend(d); setTimeout(() => d.remove(), 6000); }
+function qaView(P) {
+  const qs = S.room.questions.filter((q) => q.package_id === P.id);
+  $("#body").innerHTML = `<div class="grid" style="max-width:860px"><div class="card"><h2>Ask Campanelli</h2><p class="s dim">Questions go to Campanelli's estimating team. Answers that affect everyone are shared with all bidders on this package without your name.</p>
+      <textarea id="qq" placeholder="Reference the sheet or spec section, e.g. 'P100 vs C-7: oil/water separator size'"></textarea><div class="row" style="margin-top:8px"><button class="b pri" id="qsend">Send question</button><span id="qmsg"></span></div></div>
+    ${qs.length ? qs.map((q) => `<div class="card"><div class="s dim">${q.mine ? "Your question" : "Shared with all bidders"} · ${H(when(q.asked_at))}</div><p style="margin:6px 0"><b>Q:</b> ${H(q.question)}</p>${q.answer ? `<p style="margin:6px 0"><b>A:</b> ${H(q.answer)}</p><div class="s dim">Answered ${H(when(q.answered_at))}</div>` : `<span class="pill">Waiting for an answer</span>`}</div>`).join("") : ""}</div>`;
+  $("#qsend").onclick = async () => { try { await call("ask", { pkg: P.id, q: $("#qq").value }); S.room = await call("room"); S.tab = "qa"; render(); } catch (e) { $("#qmsg").innerHTML = `<span class="pill bad">${H(e.message)}</span>`; } };
+}
+function bidView(P) {
+  const mine = S.room.bids.filter((b) => b.package_id === P.id); S.files[P.id] = S.files[P.id] || [];
+  const fl = S.files[P.id];
+  $("#body").innerHTML = `<div class="grid" style="max-width:900px">
+    ${mine.length ? `<div class="card"><h2>Bids you've submitted</h2><table class="t"><thead><tr><th>Rev</th><th>Base bid</th><th>Submitted</th><th>Files</th></tr></thead><tbody>${mine.map((b) => `<tr><td>${b.revision}</td><td><b>${money(b.base_amount)}</b></td><td class="s">${H(when(b.submitted_at))}</td><td class="s">${(b.files || []).map((f) => H(f.name)).join(", ")}</td></tr>`).join("")}</tbody></table><p class="s dim">Submitting again creates a new revision; Campanelli sees every revision.</p></div>` : ""}
+    <div class="card"><h2>${mine.length ? "Revise your bid" : "Submit your bid"} · ${H(P.name)}</h2>
+      <div class="f2"><div><label>Base bid (lump sum, USD)</label><input id="b_base" inputmode="decimal" placeholder="$0"></div></div>
+      <h3>Alternates</h3><div id="alts"></div><button class="b sm" id="addalt">+ Add alternate</button>
+      <div class="f2" style="margin-top:12px"><div><label>Inclusions / clarifications</label><textarea id="b_incl"></textarea></div><div><label>Exclusions</label><textarea id="b_excl"></textarea></div></div>
+      <div style="margin-top:12px"><label>Notes</label><textarea id="b_notes" style="min-height:60px"></textarea></div>
+      <h3>Proposal files</h3><p class="s dim" style="margin:0 0 6px">Attach your proposal PDF, bid form or breakdown (up to 50 MB each).</p>
+      <input type="file" id="b_files" multiple><div id="flist" class="s" style="margin-top:6px">${fl.map((f) => `<div>✓ ${H(f.name)}</div>`).join("")}</div>
+      <div class="row" style="margin-top:16px"><button class="b go" id="b_send">Submit bid</button><span id="bmsg"></span></div></div></div>`;
+  const alts = []; const drawAlts = () => { $("#alts").innerHTML = alts.map((a, i) => `<div class="row" style="margin-bottom:6px"><input data-ad="${i}" placeholder="Description" value="${H(a.d)}" style="flex:3;min-width:200px"><input data-aa="${i}" placeholder="Add / (deduct)" value="${H(a.a)}" style="flex:1;min-width:120px"></div>`).join("");
+    $("#alts").querySelectorAll("[data-ad]").forEach((x) => x.oninput = () => alts[x.dataset.ad].d = x.value); $("#alts").querySelectorAll("[data-aa]").forEach((x) => x.oninput = () => alts[x.dataset.aa].a = x.value); };
+  $("#addalt").onclick = () => { alts.push({ d: "", a: "" }); drawAlts(); };
+  $("#b_files").onchange = async (e) => { for (const f of e.target.files) { if (f.size > 50 * 1048576) { $("#bmsg").innerHTML = `<span class="pill bad">${H(f.name)} is over 50 MB</span>`; continue; }
+      $("#flist").insertAdjacentHTML("beforeend", `<div id="up-${fl.length}">Uploading ${H(f.name)}…</div>`);
+      try { const u = await call("upload", { pkg: P.id, name: f.name }); const fd = new FormData(); fd.append("cacheControl", "3600"); fd.append("", f);
+        const r = await fetch(u.signedUrl, { method: "PUT", headers: { "x-upsert": "false" }, body: fd }); if (!r.ok) throw new Error("Upload failed (" + r.status + ")");
+        fl.push({ path: u.path, name: f.name, size: f.size }); } catch (err) { $("#bmsg").innerHTML = `<span class="pill bad">${H(err.message)}</span>`; }
+      $("#flist").innerHTML = fl.map((x) => `<div>✓ ${H(x.name)}</div>`).join(""); } e.target.value = ""; };
+  $("#b_send").onclick = async () => { const b = $("#b_send"); b.disabled = true;
+    try { await call("submit", { pkg: P.id, base: $("#b_base").value, alternates: alts.filter((a) => a.d), incl: $("#b_incl").value, excl: $("#b_excl").value, notes: $("#b_notes").value, files: fl });
+      S.files[P.id] = []; S.room = await call("room"); S.tab = "bid"; render(); $("#body").insertAdjacentHTML("afterbegin", `<div class="msg ok">Bid received. Campanelli has it now, and you can see it listed above.</div>`); }
+    catch (e) { $("#bmsg").innerHTML = `<span class="pill bad">${H(e.message)}</span>`; b.disabled = false; } };
+}
+start();
+</script></body></html>

@@ -1,0 +1,45 @@
+:root{--ink:#1d2125;--ink2:#4a5058;--mute:#7b828b;--line:#dfe2e6;--bg:#f5f6f7;--card:#fff;--band:#23272b;--acc:#8a8c8f;--go:#1f6f4a;--warn:#a1520f;--bad:#a12a2a;--sel:#e9eef3;color-scheme:light}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:#1e4f7a}
+header.band{background:var(--band);color:#fefefe;padding-block:14px;padding-left:max(20px,env(safe-area-inset-left,0px));padding-right:max(20px,env(safe-area-inset-right,0px));display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+header.band .proj{display:flex;flex-direction:column;gap:2px;border-left:1px solid #4a4f55;padding-left:18px}
+header.band .proj b{font-weight:600;letter-spacing:.2px}
+header.band .proj span{color:#b9bbbd;font-size:13px}
+header.band .who{margin-left:auto;color:#b9bbbd;font-size:13px;text-align:right}
+main{max-width:1180px;margin:0 auto;padding-block:22px 60px;padding-left:max(20px,env(safe-area-inset-left,0px));padding-right:max(20px,env(safe-area-inset-right,0px))}
+h1{font-size:24px;margin:0 0 6px;font-weight:600;text-wrap:balance}
+h2{font-size:18px;margin:0 0 8px;font-weight:600}
+h3{font-size:15px;margin:14px 0 6px;font-weight:600}
+.dim{color:var(--mute)}.s{font-size:13px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px 20px}
+.grid{display:grid;gap:14px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:18px 0 16px;overflow-x:auto}
+.tabs button{border:0;background:none;padding:10px 14px;font:inherit;font-weight:500;color:var(--ink2);border-bottom:2px solid transparent;cursor:pointer;white-space:nowrap}
+.tabs button[aria-current=true]{color:var(--ink);border-bottom-color:var(--ink)}
+button.b,a.b{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:7px;padding:7px 12px;font:inherit;font-size:14px;cursor:pointer;text-decoration:none}
+button.b:hover{border-color:#b6bcc3}
+button.b.pri{background:var(--ink);color:#fff;border-color:var(--ink)}
+button.b.go{background:var(--go);color:#fff;border-color:var(--go)}
+button.b.sm{padding:4px 9px;font-size:13px}
+button.b[disabled]{opacity:.5;cursor:default}
+input,textarea,select{font:inherit;border:1px solid var(--line);border-radius:7px;padding:8px 10px;background:#fff;color:var(--ink);width:100%}
+textarea{min-height:80px;resize:vertical}
+label{display:block;font-size:13px;color:var(--ink2);margin:0 0 4px}
+.f2{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+table.t{width:100%;border-collapse:collapse;font-size:14px}
+table.t th{text-align:left;font-weight:600;color:var(--ink2);font-size:12px;text-transform:uppercase;letter-spacing:.5px;border-bottom:1px solid var(--line);padding:8px 8px}
+table.t td{border-bottom:1px solid #eef0f2;padding:8px;vertical-align:top}
+.scroll{overflow-x:auto}
+.pill{display:inline-block;font-size:12px;padding:2px 8px;border-radius:99px;background:#eef0f2;color:var(--ink2);white-space:nowrap}
+.pill.ok{background:#e3f2ea;color:var(--go)}.pill.warn{background:#fbeee0;color:var(--warn)}.pill.bad{background:#f8e5e5;color:var(--bad)}
+.nda{white-space:pre-wrap;border:1px solid var(--line);border-radius:8px;background:#fafbfb;padding:16px 18px;max-height:420px;overflow:auto;font-size:14px;line-height:1.55}
+.msg{padding:10px 14px;border-radius:8px;background:#fbeee0;color:#6b3a0b;margin:10px 0}
+.msg.ok{background:#e3f2ea;color:#164d34}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chips button{border:1px solid var(--line);background:#fff;border-radius:99px;padding:4px 11px;font:inherit;font-size:13px;cursor:pointer}
+.chips button[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.prog{height:4px;background:#eef0f2;border-radius:3px;overflow:hidden;margin-top:6px}.prog i{display:block;height:100%;background:var(--ink);width:0}
+footer{color:var(--mute);font-size:12px;text-align:center;padding:30px 16px}
+@media (max-width:640px){header.band .who{margin-left:0;text-align:left}}

@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow,noarchive"><meta name="referrer" content="no-referrer">
+<title>Campanelli · Bid Room Admin</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="common.css">
+</head><body>
+<header class="band"><img src="logo.svg" alt="Campanelli" width="118" height="50"><div class="proj"><b>Bid Room · Admin</b><span id="paddr">Herb Chambers Honda of Braintree</span></div><div class="who" id="who"></div></header>
+<main id="app"></main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>
+const API = "https://ubjxviuldzkvmrhxgvnn.supabase.co/functions/v1/bidroom";
+const BIDURL = location.origin + location.pathname.replace(/admin\.html$/, "");
+const $ = (s, el = document) => el.querySelector(s);
+const H = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const money = (n) => n == null ? "" : "$" + Number(n).toLocaleString("en-US", { maximumFractionDigits: 0 });
+const when = (d) => d ? new Date(d).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "";
+let P = null; try { P = sessionStorage.getItem("cbr.p"); } catch (e) {}
+async function call(a, body = {}) { const r = await fetch(API, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ a, p: P, ...body }) }); const j = await r.json().catch(() => ({ error: "Network problem" })); if (j.error) throw new Error(j.error); return j; }
+const S = { tab: "invites", D: null, link: null, pk: "" };
+const app = $("#app");
+const NDA_DRAFT = `BIDDER CONFIDENTIALITY AGREEMENT
+Herb Chambers Honda of Braintree — 2 Adams Place, Braintree, Massachusetts
+
+This Bidder Confidentiality Agreement (the "Agreement") is made between Campanelli ("Campanelli"), as the general contractor bidding the Herb Chambers Honda of Braintree project (the "Project"), and the company identified in the signature block below (the "Bidder"). It takes effect when the Bidder signs it electronically.
+
+1. Confidential Information. "Confidential Information" means all drawings, specifications, reports, owner standards, schedules, scopes of work, addenda, questions and answers, and any other information about the Project, its owner, its design team or Campanelli that is made available to the Bidder through this bid portal or otherwise in connection with the Project, in any form.
+
+2. Use. The Bidder will use the Confidential Information only to prepare and submit a bid or proposal to Campanelli for the Project and, if the Bidder is awarded work, to perform that work. No other use is permitted.
+
+3. Limited disclosure. The Bidder will not disclose the Confidential Information to anyone except its own employees and its lower-tier subcontractors and suppliers who need it to prepare the Bidder's bid. Before sharing, the Bidder will tell each of them that the information is confidential and have them treat it under terms at least as protective as this Agreement. The Bidder is responsible for any breach by anyone it shares with.
+
+4. No outside contact or publicity. The Bidder will not contact the Project owner, architect or engineers about the Project except through Campanelli, and will not mention the Project in marketing, publications or social media without Campanelli's written consent.
+
+5. Care. The Bidder will protect the Confidential Information with at least reasonable care. It will not post, upload or forward the documents to any public or shared site or plan room outside this portal.
+
+6. Exclusions. This Agreement does not apply to information that (a) is or becomes public through no fault of the Bidder, (b) the Bidder already lawfully had without a duty of confidence, (c) the Bidder receives lawfully from a third party without a duty of confidence, or (d) the Bidder develops independently. If the Bidder is required by law to disclose Confidential Information, it will give Campanelli prompt notice where legally permitted and disclose only what is required.
+
+7. Return or destruction. On Campanelli's request, or if the Bidder is not awarded work, the Bidder will promptly return or destroy the Confidential Information, except copies it must keep by law or that sit in routine electronic backups, which remain subject to this Agreement.
+
+8. No obligation; ownership. Nothing in this Agreement obligates Campanelli to award any work or obligates the Bidder to bid. All documents remain the property of their owners, and no license is granted except the limited use in Section 2.
+
+9. Remedies. Unauthorized use or disclosure may cause harm that money damages cannot fully remedy, so Campanelli may seek injunctive relief in addition to any other remedy.
+
+10. Term. The Bidder's obligations last for three (3) years from the date of signing, or longer for any information that remains confidential under law.
+
+11. General. This Agreement is governed by the laws of the Commonwealth of Massachusetts. It is the entire agreement on this subject and may be changed only in writing signed by both parties.
+
+12. Electronic signature. By typing its name and clicking "Sign and continue," the person signing agrees that this is a legally binding electronic signature under the federal E-SIGN Act and the Massachusetts Uniform Electronic Transactions Act (M.G.L. c. 110G), and confirms that they are authorized to sign for the Bidder. The portal records the signer's name, title, company, email, the date and time, IP address and browser, and a fingerprint of this exact text.
+`;
+function login(msg) {
+  app.innerHTML = `<div class="card" style="max-width:420px"><h1>Admin sign in</h1><p class="s dim">Campanelli and DVLPR team only.</p><label>Passphrase</label><input id="pp" type="password" autocomplete="current-password"><div class="row" style="margin-top:10px"><button class="b pri" id="go">Open</button></div>${msg ? `<div class="msg">${H(msg)}</div>` : ""}</div>`;
+  const go = async () => { P = $("#pp").value.trim(); try { S.D = await call("a_list"); try { sessionStorage.setItem("cbr.p", P); } catch (e) {} render(); } catch (e) { login(e.message); } };
+  $("#go").onclick = go; $("#pp").onkeydown = (e) => e.key === "Enter" && go();
+}
+async function refresh() { S.D = await call("a_list"); render(); }
+function stats(inv) {
+  const D = S.D, ev = D.events.filter((e) => e.invite_id === inv.id), sig = D.sigs.find((s) => s.invite_id === inv.id);
+  const intents = {}; for (const e of ev.filter((e) => e.kind === "intent").reverse()) intents[e.detail.pkg] = e.detail.v;
+  return { sig, dl: ev.filter((e) => e.kind === "download").length, views: ev.filter((e) => e.kind === "view").length, intents, bids: D.bids.filter((b) => b.invite_id === inv.id), qs: D.questions.filter((q) => q.invite_id === inv.id) };
+}
+const pname = (id) => (S.D.packages.find((p) => p.id === id) || { name: id }).name;
+function render() {
+  const D = S.D; const open = D.questions.filter((q) => !q.answer).length;
+  const T = [["invites", `Bidders (${D.invites.length})`], ["packages", "Packages"], ["qa", `Questions${open ? ` (${open} open)` : ""}`], ["bids", `Bids (${D.bids.length})`], ["nda", "NDA"]];
+  app.innerHTML = `<div class="row" style="justify-content:space-between"><h1>Bid room · ${H(D.project.name)}</h1><div class="row"><button class="b sm" id="rf">Refresh</button><button class="b sm" id="xl">Excel</button><button class="b sm" id="lo">Sign out</button></div></div>
+    ${D.nda.text ? "" : `<div class="msg">The NDA isn't published yet, so bidders can't sign or open documents. Review it under the NDA tab and publish.</div>`}
+    <nav class="tabs">${T.map(([k, l]) => `<button data-tab="${k}" aria-current="${S.tab === k}">${l}</button>`).join("")}</nav><div id="body"></div>`;
+  app.querySelectorAll("[data-tab]").forEach((b) => b.onclick = () => { S.tab = b.dataset.tab; render(); });
+  $("#rf").onclick = refresh; $("#lo").onclick = () => { try { sessionStorage.removeItem("cbr.p"); } catch (e) {} P = null; login(); }; $("#xl").onclick = excel;
+  ({ invites, packages, qa, bids, nda })[S.tab]();
+}
+function emailText(company, contact, pk, link) {
+  return `Subject: Invitation to Bid – Herb Chambers Honda of Braintree – ${pk.map(pname).join(", ")}\n\nHi ${contact ? contact.split(" ")[0] : "there"},\n\nCampanelli is bidding the new Herb Chambers Honda of Braintree dealership at 2 Adams Place, Braintree, and we'd like ${company} to price ${pk.map(pname).join(", ")}.\n\nThe scope, Bid Set drawings (11/20/26), specifications and bid form are in our bid room:\n${link}\n\nThe link is for your company only. You'll sign a short confidentiality agreement before the documents open. Questions go through the Questions tab in the bid room.\n\nPlease let us know through the bid room if you'll be bidding.\n\nThanks,\nCampanelli Estimating`;
+}
+function invites() {
+  const D = S.D, pk = D.packages;
+  $("#body").innerHTML = `<div class="grid">
+    <div class="card"><h2>Invite a bidder</h2><div class="f2"><div><label>Company</label><input id="i_co"></div><div><label>Contact name</label><input id="i_ct"></div><div><label>Email</label><input id="i_em" type="email"></div><div><label>Phone</label><input id="i_ph"></div></div>
+      <label style="margin-top:12px">Packages</label><div class="chips" id="i_pk">${pk.map((p) => `<button data-pk="${p.id}" aria-pressed="false" title="${H(p.trade)}">${H(p.name)}</button>`).join("")}</div>
+      <div class="row" style="margin-top:12px"><button class="b pri" id="i_go">Create invite link</button><span id="i_msg"></span></div>
+      ${S.link ? `<div class="card" style="margin-top:14px;background:#fafbfb"><b>Invite link for ${H(S.link.company)}</b> <span class="s dim">shown once — copy it now</span>
+        <div class="row" style="margin:8px 0"><input readonly value="${H(S.link.url)}" id="l_url"><button class="b sm" data-copy="l_url">Copy link</button></div>
+        <label>Email Campanelli can send</label><textarea id="l_mail" style="min-height:230px">${H(emailText(S.link.company, S.link.contact, S.link.pk, S.link.url))}</textarea><div class="row" style="margin-top:6px"><button class="b sm" data-copy="l_mail">Copy email</button><button class="b sm" id="l_sent">Mark as sent</button></div></div>` : ""}</div>
+    <div class="card scroll" style="padding:8px 12px"><table class="t"><thead><tr><th>Bidder</th><th>Packages</th><th>Status</th><th>NDA</th><th>Activity</th><th>Bid</th><th></th></tr></thead><tbody>
+    ${D.invites.map((inv) => { const s = stats(inv), b = inv.bidders || {};
+      return `<tr><td><b>${H(b.company)}</b><div class="s dim">${H(b.contact || "")} ${H(b.email || "")}</div></td>
+        <td class="s">${inv.packages.map((x) => `${H(pname(x))}${s.intents[x] ? ` <span class="pill ${s.intents[x] === "bid" ? "ok" : "bad"}">${s.intents[x] === "bid" ? "bidding" : "no bid"}</span>` : ""}`).join("<br>")}</td>
+        <td>${inv.revoked ? `<span class="pill bad">revoked</span>` : `<span class="pill ${/bid_submitted/.test(inv.status) ? "ok" : /nda|opened/.test(inv.status) ? "warn" : ""}">${H(inv.status.replace("_", " "))}</span>`}<div class="s dim">${inv.last_seen ? "seen " + when(inv.last_seen) : "not opened"}</div></td>
+        <td class="s">${s.sig ? `${H(s.sig.signer_name)}<div class="dim">${H(when(s.sig.signed_at))}</div>` : `<span class="dim">—</span>`}</td>
+        <td class="s">${s.dl} downloads · ${s.views} views${s.qs.length ? ` · ${s.qs.length} Q` : ""}</td>
+        <td class="s">${s.bids.length ? money(s.bids[0].base_amount) + (s.bids.length > 1 ? ` (rev ${s.bids[0].revision})` : "") : ""}</td>
+        <td style="white-space:nowrap"><button class="b sm" data-relink="${inv.id}">New link</button> <button class="b sm" data-revoke="${inv.id}" data-v="${inv.revoked ? 0 : 1}">${inv.revoked ? "Restore" : "Revoke"}</button></td></tr>`; }).join("") || `<tr><td colspan="7" class="dim">No bidders yet.</td></tr>`}</tbody></table></div></div>`;
+  const chosen = new Set(); $("#i_pk").querySelectorAll("[data-pk]").forEach((b) => b.onclick = () => { const k = b.dataset.pk; chosen.has(k) ? chosen.delete(k) : chosen.add(k); b.setAttribute("aria-pressed", chosen.has(k)); });
+  $("#i_go").onclick = async () => { try { const body = { company: $("#i_co").value, contact: $("#i_ct").value, email: $("#i_em").value, phone: $("#i_ph").value, packages: [...chosen] };
+      const r = await call("a_invite", body); S.link = { company: body.company, contact: body.contact, pk: body.packages, url: BIDURL + "#t=" + r.token }; await refresh(); } catch (e) { $("#i_msg").innerHTML = `<span class="pill bad">${H(e.message)}</span>`; } };
+  $("#body").querySelectorAll("[data-copy]").forEach((b) => b.onclick = async () => { const el = $("#" + b.dataset.copy); try { await navigator.clipboard.writeText(el.value); b.textContent = "Copied"; } catch (e) { el.select(); } });
+  $("#l_sent") && ($("#l_sent").onclick = async () => { const inv = S.D.invites.find((i) => i.bidders && i.bidders.company === S.link.company); if (inv) await call("a_sent", { id: inv.id, via: "email" }); S.link = null; await refresh(); });
+  $("#body").querySelectorAll("[data-relink]").forEach((b) => b.onclick = async () => { const inv = S.D.invites.find((i) => i.id === b.dataset.relink); const r = await call("a_relink", { id: inv.id }); S.link = { company: inv.bidders.company, contact: inv.bidders.contact, pk: inv.packages, url: BIDURL + "#t=" + r.token }; await refresh(); });
+  $("#body").querySelectorAll("[data-revoke]").forEach((b) => b.onclick = async () => { await call("a_revoke", { id: b.dataset.revoke, v: b.dataset.v === "1" }); await refresh(); });
+}
+function packages() {
+  const D = S.D;
+  $("#body").innerHTML = `<div class="card scroll" style="padding:8px 12px"><table class="t"><thead><tr><th>Package</th><th>Invited</th><th>Bidding</th><th>Bids</th><th>Bid due</th><th></th></tr></thead><tbody>
+    ${D.packages.map((p) => { const inv = D.invites.filter((i) => i.packages.includes(p.id) && !i.revoked); const bidding = inv.filter((i) => stats(i).intents[p.id] === "bid").length; const nb = D.bids.filter((b) => b.package_id === p.id);
+      const co = new Set(nb.map((b) => b.invite_id)).size;
+      return `<tr><td><b>${H(p.name)}</b><div class="s dim">${H(p.id)} · ${p.scope_n} scope items</div></td><td>${inv.length}</td><td>${bidding}</td><td>${co}${co ? `<div class="s dim">low ${money(Math.min(...nb.map((b) => +b.base_amount)))}</div>` : ""}</td>
+        <td><input type="datetime-local" data-due="${p.id}" value="${p.due_at ? new Date(new Date(p.due_at).getTime() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16) : ""}" style="width:200px"></td><td>${inv.length < 3 ? `<span class="pill warn">needs ${3 - inv.length} more</span>` : ""}</td></tr>`; }).join("")}</tbody></table>
+    <p class="s dim">Bid due dates show to every bidder on that package. Three or more invited bidders per package is the goal.</p></div>`;
+  $("#body").querySelectorAll("[data-due]").forEach((x) => x.onchange = async () => { await call("a_due", { id: x.dataset.due, due_at: x.value ? new Date(x.value).toISOString() : null }); await refresh(); });
+}
+function qa() {
+  const D = S.D;
+  $("#body").innerHTML = `<div class="grid" style="max-width:900px">${D.questions.map((q) => { const inv = D.invites.find((i) => i.id === q.invite_id) || {}; return `<div class="card"><div class="s dim">${H(pname(q.package_id))} · ${H((inv.bidders || {}).company)} · ${H(when(q.asked_at))}</div><p style="margin:6px 0"><b>Q:</b> ${H(q.question)}</p>
+      <textarea data-ans="${q.id}" placeholder="Answer">${H(q.answer || "")}</textarea><div class="row" style="margin-top:6px"><label class="row s" style="margin:0"><input type="checkbox" data-share="${q.id}" ${q.share_all ? "checked" : ""} style="width:auto"> Share with all bidders on this package (their name is not shown)</label><button class="b sm pri" data-save="${q.id}">${q.answer ? "Update answer" : "Send answer"}</button></div></div>`; }).join("") || `<div class="card dim">No questions yet.</div>`}</div>`;
+  $("#body").querySelectorAll("[data-save]").forEach((b) => b.onclick = async () => { const id = b.dataset.save; await call("a_answer", { id, answer: $(`[data-ans="${id}"]`).value, share_all: $(`[data-share="${id}"]`).checked }); await refresh(); });
+}
+function bids() {
+  const D = S.D, pk = [...new Set(D.bids.map((b) => b.package_id))];
+  $("#body").innerHTML = pk.length ? pk.map((p) => { const rows = D.bids.filter((b) => b.package_id === p), latest = {}; for (const b of rows) if (!latest[b.invite_id] || b.revision > latest[b.invite_id].revision) latest[b.invite_id] = b;
+      const L = Object.values(latest).sort((a, b) => a.base_amount - b.base_amount);
+      return `<div class="card scroll" style="margin-bottom:14px"><h2>${H(pname(p))}</h2><table class="t"><thead><tr><th>Bidder</th><th>Base bid</th><th>Alternates</th><th>Exclusions</th><th>Files</th><th>Submitted</th></tr></thead><tbody>
+        ${L.map((b) => { const inv = D.invites.find((i) => i.id === b.invite_id) || {}; return `<tr><td><b>${H((inv.bidders || {}).company)}</b>${b.revision > 1 ? `<div class="s dim">rev ${b.revision}</div>` : ""}</td><td><b>${money(b.base_amount)}</b></td><td class="s">${(b.alternates || []).map((a) => `${H(a.d)}: ${H(a.a)}`).join("<br>")}</td><td class="s">${H(b.exclusions || "")}</td>
+          <td class="s">${(b.files || []).map((f) => `<a href="#" data-file="${H(f.path)}">${H(f.name)}</a>`).join("<br>")}</td><td class="s">${H(when(b.submitted_at))}</td></tr>`; }).join("")}</tbody></table></div>`; }).join("") : `<div class="card dim">No bids yet.</div>`;
+  $("#body").querySelectorAll("[data-file]").forEach((a) => a.onclick = async (e) => { e.preventDefault(); const w = window.open("", "_blank"); const r = await call("a_file", { path: a.dataset.file }); w.location = r.url; });
+}
+function nda() {
+  const D = S.D; const cur = D.nda.text || NDA_DRAFT;
+  $("#body").innerHTML = `<div class="card" style="max-width:900px"><h2>Confidentiality agreement</h2><p class="s dim">${D.nda.text ? `Published version <b>${H(D.nda.version)}</b>. Publishing a change applies to bidders who haven't signed yet; signed copies keep the exact text they signed.` : "Draft — not published. Bidders can't sign or open documents until you publish it."}</p>
+    <div class="f2"><div><label>Version label</label><input id="nv" value="${H(D.nda.text ? D.nda.version : "v1 " + new Date().toISOString().slice(0, 10))}"></div></div>
+    <label style="margin-top:10px">Text</label><textarea id="nt" style="min-height:460px;font-size:13.5px">${H(cur)}</textarea>
+    <div class="row" style="margin-top:10px"><button class="b pri" id="npub">Publish</button><span id="nmsg"></span></div></div>`;
+  $("#npub").onclick = async () => { try { await call("a_nda", { version: $("#nv").value, text: $("#nt").value }); await refresh(); } catch (e) { $("#nmsg").innerHTML = `<span class="pill bad">${H(e.message)}</span>`; } };
+}
+function excel() {
+  const D = S.D, wb = XLSX.utils.book_new(), add = (n, r) => XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(r), n);
+  add("Bidders", [["Company", "Contact", "Email", "Phone", "Packages", "Status", "NDA signed by", "Signed at", "Downloads", "Last seen"], ...D.invites.map((i) => { const s = stats(i), b = i.bidders || {}; return [b.company, b.contact, b.email, b.phone, i.packages.map(pname).join("; "), i.status, s.sig ? s.sig.signer_name : "", s.sig ? s.sig.signed_at : "", s.dl, i.last_seen]; })]);
+  add("Bids", [["Package", "Company", "Revision", "Base bid", "Alternates", "Inclusions", "Exclusions", "Notes", "Submitted"], ...D.bids.map((b) => { const i = D.invites.find((x) => x.id === b.invite_id) || {}; return [pname(b.package_id), (i.bidders || {}).company, b.revision, +b.base_amount, (b.alternates || []).map((a) => a.d + ": " + a.a).join("; "), b.inclusions, b.exclusions, b.notes, b.submitted_at]; })]);
+  add("Questions", [["Package", "Company", "Question", "Answer", "Shared", "Asked"], ...D.questions.map((q) => { const i = D.invites.find((x) => x.id === q.invite_id) || {}; return [pname(q.package_id), (i.bidders || {}).company, q.question, q.answer, q.share_all ? "yes" : "", q.asked_at]; })]);
+  add("NDA signatures", [["Company", "Signer", "Title", "Email", "Signed at", "IP", "Version"], ...D.sigs.map((s) => [s.company, s.signer_name, s.signer_title, s.email, s.signed_at, s.ip, s.nda_version])]);
+  XLSX.writeFile(wb, "Honda-Braintree-bid-room.xlsx");
+}
+if (P) call("a_list").then((d) => { S.D = d; render(); }).catch(() => login()); else login();
+</script></body></html>
