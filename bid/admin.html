@@ -51,7 +51,7 @@ This Bidder Confidentiality Agreement (the "Agreement") is made between Campanel
 function login(msg) {
   app.innerHTML = `<div class="card" style="max-width:420px"><h1>Admin sign in</h1><p class="s dim">Campanelli and DVLPR team only.</p><label>Passphrase</label><input id="pp" type="text" name="cbr-phrase" autocomplete="off" autocapitalize="off" autocorrect="off" data-lpignore="true" data-1p-ignore spellcheck="false" style="-webkit-text-security:disc;text-security:disc" autofocus><div class="row" style="margin-top:10px"><button class="b pri" id="go">Open</button></div>${msg ? `<div class="msg">${H(msg)}</div>` : ""}</div>`;
   setTimeout(() => { const i = $("#pp"); i && i.focus(); }, 50); const go = async () => { P = $("#pp").value.trim(); try { S.D = await call("a_list"); try { sessionStorage.setItem("cbr.p", P); } catch (e) {} render(); } catch (e) { login(e.message); } };
-  $("#go").onclick = go; $("#pp").onkeydown = (e) => e.key === "Enter" && go();
+  $("#go").onclick = go; $("#pp").onkeydown = (e) => { if (e.key === "Enter") go(); };
 }
 async function refresh() { S.D = await call("a_list"); render(); }
 function stats(inv) {
