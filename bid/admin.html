@@ -22,7 +22,7 @@ const app = $("#app");
 const NDA_DRAFT = `BIDDER CONFIDENTIALITY AGREEMENT
 Herb Chambers Honda of Braintree — 2 Adams Place, Braintree, Massachusetts
 
-This Bidder Confidentiality Agreement (the "Agreement") is made between Campanelli ("Campanelli"), as the general contractor bidding the Herb Chambers Honda of Braintree project (the "Project"), and the company identified in the signature block below (the "Bidder"). It takes effect when the Bidder signs it electronically.
+This Bidder Confidentiality Agreement (the "Agreement") is made between Campanelli Associates Construction Corp. ("Campanelli"), as the general contractor bidding the Herb Chambers Honda of Braintree project (the "Project"), and the company identified in the signature block below (the "Bidder"). It takes effect when the Bidder signs it electronically.
 
 1. Confidential Information. "Confidential Information" means all drawings, specifications, reports, owner standards, schedules, scopes of work, addenda, questions and answers, and any other information about the Project, its owner, its design team or Campanelli that is made available to the Bidder through this bid portal or otherwise in connection with the Project, in any form.
 
@@ -71,7 +71,7 @@ function render() {
   ({ invites, packages, qa, bids, nda })[S.tab]();
 }
 function emailText(company, contact, pk, link) {
-  return `Subject: Invitation to Bid – Herb Chambers Honda of Braintree – ${pk.map(pname).join(", ")}\n\nHi ${contact ? contact.split(" ")[0] : "there"},\n\nCampanelli is bidding the new Herb Chambers Honda of Braintree dealership at 2 Adams Place, Braintree, and we'd like ${company} to price ${pk.map(pname).join(", ")}.\n\nThe scope, Bid Set drawings (11/20/26), specifications and bid form are in our bid room:\n${link}\n\nThe link is for your company only. You'll sign a short confidentiality agreement before the documents open. Questions go through the Questions tab in the bid room.\n\nPlease let us know through the bid room if you'll be bidding.\n\nThanks,\nCampanelli Estimating`;
+  return `Subject: Invitation to Bid – Herb Chambers Honda of Braintree – ${pk.map(pname).join(", ")}\n\nHi ${contact ? contact.split(" ")[0] : "there"},\n\nCampanelli is bidding the new Herb Chambers Honda of Braintree dealership at 2 Adams Place, Braintree, and we'd like ${company} to price ${pk.map(pname).join(", ")}.\n\nThe scope, Bid Set drawings (11/20/26), specifications and bid form are in our bid room:\n${link}\n\nThe link is for your company only. You'll sign a short confidentiality agreement before the documents open. Questions go through the Questions tab in the bid room.\n\nPlease let us know through the bid room if you'll be bidding.\n\nThanks,\nCampanelli Associates Construction Corp.\nEstimating`;
 }
 function invites() {
   const D = S.D, pk = D.packages;
