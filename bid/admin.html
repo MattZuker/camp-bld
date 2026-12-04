@@ -49,8 +49,8 @@ This Bidder Confidentiality Agreement (the "Agreement") is made between Campanel
 12. Electronic signature. By typing its name and clicking "Sign and continue," the person signing agrees that this is a legally binding electronic signature under the federal E-SIGN Act and the Massachusetts Uniform Electronic Transactions Act (M.G.L. c. 110G), and confirms that they are authorized to sign for the Bidder. The portal records the signer's name, title, company, email, the date and time, IP address and browser, and a fingerprint of this exact text.
 `;
 function login(msg) {
-  app.innerHTML = `<div class="card" style="max-width:420px"><h1>Admin sign in</h1><p class="s dim">Campanelli and DVLPR team only.</p><label>Passphrase</label><input id="pp" type="password" autocomplete="current-password"><div class="row" style="margin-top:10px"><button class="b pri" id="go">Open</button></div>${msg ? `<div class="msg">${H(msg)}</div>` : ""}</div>`;
-  const go = async () => { P = $("#pp").value.trim(); try { S.D = await call("a_list"); try { sessionStorage.setItem("cbr.p", P); } catch (e) {} render(); } catch (e) { login(e.message); } };
+  app.innerHTML = `<div class="card" style="max-width:420px"><h1>Admin sign in</h1><p class="s dim">Campanelli and DVLPR team only.</p><label>Passphrase</label><input id="pp" type="password" autocomplete="off" data-lpignore="true" spellcheck="false" autofocus><div class="row" style="margin-top:10px"><button class="b pri" id="go">Open</button></div>${msg ? `<div class="msg">${H(msg)}</div>` : ""}</div>`;
+  setTimeout(() => { const i = $("#pp"); i && i.focus(); }, 50); const go = async () => { P = $("#pp").value.trim(); try { S.D = await call("a_list"); try { sessionStorage.setItem("cbr.p", P); } catch (e) {} render(); } catch (e) { login(e.message); } };
   $("#go").onclick = go; $("#pp").onkeydown = (e) => e.key === "Enter" && go();
 }
 async function refresh() { S.D = await call("a_list"); render(); }
