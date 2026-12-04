@@ -9,6 +9,12 @@ const u8 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 const base = () => self.registration.scope;
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
+let LASTCHK = 0;
+// a new version is published as a new k.json "v": drop the cached file list and fetch chunks under the new version
+async function fresh() {
+  if (Date.now() - LASTCHK < 20000) return; LASTCHK = Date.now();
+  try { const k = await (await fetch(base() + "k.json", { cache: "no-store" })).json(); if (k && k.v && k.v !== VER) { VER = k.v; MAN = null; CH.clear(); await kput("v", k.v); } } catch (e) {}
+}
 async function ready() {
   if (!CK) { const raw = await kget("ck"); if (raw) { CK = await crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["decrypt"]); VER = await kget("v"); } }
   if (!CK) return false;
@@ -33,6 +39,7 @@ self.addEventListener("fetch", (e) => {
   let p = decodeURIComponent(url.pathname.slice(new URL(base()).pathname.length));
   if (p.startsWith("bid/") || p === "" || p === "index.html" || p === "sw.js" || p === "k.json" || p === "m.bin" || p === "robots.txt" || /^c\d\d\.bin$/.test(p)) return;
   e.respondWith((async () => {
+    if (e.request.mode === "navigate" || /\.html$/.test(p)) await fresh();
     if (!(await ready())) return Response.redirect(base(), 302);
     const m = p === "__ch" ? null : MAN[p]; if (!m) return new Response("Not found", { status: 404 });
     const SZ = MAN.__ch || 0; let n = m[0], off = m[1], left = m[2]; const segs = [];
