@@ -7,7 +7,9 @@
 </head><body>
 <header class="band"><img src="logo.svg" alt="Campanelli" width="118" height="50"><div class="proj"><b>Bid Room · Admin</b><span id="paddr">Herb Chambers Honda of Braintree</span></div><div class="who" id="who"></div></header>
 <main id="app"></main>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
+<script>window.CAMP_PRJ = "HON";</script>
+<script src="campdoc.js"></script>
 <script>
 const API = "https://ubjxviuldzkvmrhxgvnn.supabase.co/functions/v1/bidroom";
 const BIDURL = location.origin + location.pathname.replace(/admin\.html$/, "");
@@ -143,12 +145,12 @@ function log() {
     return `<tr><td class="s dim" style="white-space:nowrap">${H(when(e.at))}</td><td>${who}</td><td class="s">${what}</td></tr>`; }).join("") || `<tr><td colspan="3" class="dim">Nothing yet.</td></tr>`}</tbody></table></div>`;
 }
 function excel() {
-  const D = S.D, wb = XLSX.utils.book_new(), add = (n, r) => XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(r), n);
+  const D = S.D, wb = XLSX.utils.book_new(), SH = [], add = (n, r) => window.CAMPDOC ? SH.push(window.CAMPDOC.fromAoa(n, "Bid Room — " + n, r, { fmt: n === "Bids" ? { 3: "money" } : {} })) : XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(r), n);
   add("Bidders", [["Company", "Contact", "Email", "Phone", "Packages", "Status", "NDA signed by", "Signed at", "Downloads", "Last seen"], ...D.invites.map((i) => { const s = stats(i), b = i.bidders || {}; return [b.company, b.contact, b.email, b.phone, i.packages.map(pname).join("; "), i.status, s.sig ? s.sig.signer_name : "", s.sig ? s.sig.signed_at : "", s.dl, i.last_seen]; })]);
   add("Bids", [["Package", "Company", "Revision", "Base bid", "Alternates", "Inclusions", "Exclusions", "Notes", "Submitted"], ...D.bids.map((b) => { const i = D.invites.find((x) => x.id === b.invite_id) || {}; return [pname(b.package_id), (i.bidders || {}).company, b.revision, +b.base_amount, (b.alternates || []).map((a) => a.d + ": " + a.a).join("; "), b.inclusions, b.exclusions, b.notes, b.submitted_at]; })]);
   add("Questions", [["Package", "Company", "Question", "Answer", "Shared", "Asked"], ...D.questions.map((q) => { const i = D.invites.find((x) => x.id === q.invite_id) || {}; return [pname(q.package_id), (i.bidders || {}).company, q.question, q.answer, q.share_all ? "yes" : "", q.asked_at]; })]);
   add("NDA signatures", [["Company", "Signer", "Title", "Email", "Signed at", "IP", "Version"], ...D.sigs.map((s) => [s.company, s.signer_name, s.signer_title, s.email, s.signed_at, s.ip, s.nda_version])]);
-  XLSX.writeFile(wb, "Honda-Braintree-bid-room.xlsx");
+  if (window.CAMPDOC && SH.length) window.CAMPDOC.xlsx({ filename: "Honda-Braintree-bid-room.xlsx", sheets: SH }); else XLSX.writeFile(wb, "Honda-Braintree-bid-room.xlsx");
 }
 if (P) call("a_list").then((d) => { S.D = d; render(); }).catch(() => login()); else login();
 </script></body></html>
