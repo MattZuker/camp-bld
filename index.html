@@ -33,7 +33,7 @@ async function unlock(code){
   for(const w of (K.w||[{s:K.s,i:K.i,k:K.k}])){ try{ const kek=await crypto.subtle.deriveKey({name:"PBKDF2",salt:u8(w.s),iterations:K.n,hash:"SHA-256"},km,{name:"AES-GCM",length:256},false,["decrypt"]);
     ck=await crypto.subtle.decrypt({name:"AES-GCM",iv:u8(w.i)},kek,u8(w.k)); who=w.who||""; break; }catch(e){} }
   if(!ck) throw new Error("code");
-  try{ localStorage.setItem("bld.who",who); }catch(e){}
+  try{ localStorage.setItem("bld.who",who); localStorage.setItem("bld.code",String(code).trim().toUpperCase()); }catch(e){}
   const r=await swMsg({type:"key",ck,v:K.v},"key-ok"); if(!r||!r.ok) throw new Error("sw");
 }
 $("f").addEventListener("submit",async(ev)=>{ev.preventDefault(); E.textContent="Opening…"; $("go").disabled=true;
