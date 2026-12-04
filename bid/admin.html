@@ -62,13 +62,14 @@ function stats(inv) {
 const pname = (id) => (S.D.packages.find((p) => p.id === id) || { name: id }).name;
 function render() {
   const D = S.D; const open = D.questions.filter((q) => !q.answer).length;
-  const T = [["invites", `Bidders (${D.invites.length})`], ["packages", "Packages"], ["qa", `Questions${open ? ` (${open} open)` : ""}`], ["bids", `Bids (${D.bids.length})`], ["nda", "NDA"]];
+  const T = [["invites", `Bidders (${D.invites.length})`], ["packages", "Packages"], ["qa", `Questions${open ? ` (${open} open)` : ""}`], ["bids", `Bids (${D.bids.length})`], ["nda", "NDA"], ["log", "Activity"]];
+  $("#who").innerHTML = `Signed in as <b style="color:#fefefe">${H(D.me || "")}</b>`;
   app.innerHTML = `<div class="row" style="justify-content:space-between"><h1>Bid room · ${H(D.project.name)}</h1><div class="row"><button class="b sm" id="rf">Refresh</button><button class="b sm" id="xl">Excel</button><button class="b sm" id="lo">Sign out</button></div></div>
     ${D.nda.text ? "" : `<div class="msg">The NDA isn't published yet, so bidders can't sign or open documents. Review it under the NDA tab and publish.</div>`}
     <nav class="tabs">${T.map(([k, l]) => `<button data-tab="${k}" aria-current="${S.tab === k}">${l}</button>`).join("")}</nav><div id="body"></div>`;
   app.querySelectorAll("[data-tab]").forEach((b) => b.onclick = () => { S.tab = b.dataset.tab; render(); });
   $("#rf").onclick = refresh; $("#lo").onclick = () => { try { sessionStorage.removeItem("cbr.p"); } catch (e) {} P = null; login(); }; $("#xl").onclick = excel;
-  ({ invites, packages, qa, bids, nda })[S.tab]();
+  ({ invites, packages, qa, bids, nda, log })[S.tab]();
 }
 function emailText(company, contact, pk, link) {
   return `Subject: Invitation to Bid – Herb Chambers Honda of Braintree – ${pk.map(pname).join(", ")}\n\nHi ${contact ? contact.split(" ")[0] : "there"},\n\nCampanelli is bidding the new Herb Chambers Honda of Braintree dealership at 2 Adams Place, Braintree, and we'd like ${company} to price ${pk.map(pname).join(", ")}.\n\nThe scope, Bid Set drawings (11/20/26), specifications and bid form are in our bid room:\n${link}\n\nThe link is for your company only. You'll sign a short confidentiality agreement before the documents open. Questions go through the Questions tab in the bid room.\n\nPlease let us know through the bid room if you'll be bidding.\n\nThanks,\nCampanelli Associates Construction Corp.\nEstimating`;
@@ -84,7 +85,7 @@ function invites() {
         <label>Email Campanelli can send</label><textarea id="l_mail" style="min-height:230px">${H(emailText(S.link.company, S.link.contact, S.link.pk, S.link.url))}</textarea><div class="row" style="margin-top:6px"><button class="b sm" data-copy="l_mail">Copy email</button><button class="b sm" id="l_sent">Mark as sent</button></div></div>` : ""}</div>
     <div class="card scroll" style="padding:8px 12px"><table class="t"><thead><tr><th>Bidder</th><th>Packages</th><th>Status</th><th>NDA</th><th>Activity</th><th>Bid</th><th></th></tr></thead><tbody>
     ${D.invites.map((inv) => { const s = stats(inv), b = inv.bidders || {};
-      return `<tr><td><b>${H(b.company)}</b><div class="s dim">${H(b.contact || "")} ${H(b.email || "")}</div></td>
+      return `<tr><td><b>${H(b.company)}</b><div class="s dim">${H(b.contact || "")} ${H(b.email || "")}</div>${inv.created_by ? `<div class="s dim">invited by ${H(inv.created_by)}</div>` : ""}</td>
         <td class="s">${inv.packages.map((x) => `${H(pname(x))}${s.intents[x] ? ` <span class="pill ${s.intents[x] === "bid" ? "ok" : "bad"}">${s.intents[x] === "bid" ? "bidding" : "no bid"}</span>` : ""}`).join("<br>")}</td>
         <td>${inv.revoked ? `<span class="pill bad">revoked</span>` : `<span class="pill ${/bid_submitted/.test(inv.status) ? "ok" : /nda|opened/.test(inv.status) ? "warn" : ""}">${H(inv.status.replace("_", " "))}</span>`}<div class="s dim">${inv.last_seen ? "seen " + when(inv.last_seen) : "not opened"}</div></td>
         <td class="s">${s.sig ? `${H(s.sig.signer_name)}<div class="dim">${H(when(s.sig.signed_at))}</div>` : `<span class="dim">—</span>`}</td>
@@ -112,7 +113,7 @@ function packages() {
 function qa() {
   const D = S.D;
   $("#body").innerHTML = `<div class="grid" style="max-width:900px">${D.questions.map((q) => { const inv = D.invites.find((i) => i.id === q.invite_id) || {}; return `<div class="card"><div class="s dim">${H(pname(q.package_id))} · ${H((inv.bidders || {}).company)} · ${H(when(q.asked_at))}</div><p style="margin:6px 0"><b>Q:</b> ${H(q.question)}</p>
-      <textarea data-ans="${q.id}" placeholder="Answer">${H(q.answer || "")}</textarea><div class="row" style="margin-top:6px"><label class="row s" style="margin:0"><input type="checkbox" data-share="${q.id}" ${q.share_all ? "checked" : ""} style="width:auto"> Share with all bidders on this package (their name is not shown)</label><button class="b sm pri" data-save="${q.id}">${q.answer ? "Update answer" : "Send answer"}</button></div></div>`; }).join("") || `<div class="card dim">No questions yet.</div>`}</div>`;
+      <textarea data-ans="${q.id}" placeholder="Answer">${H(q.answer || "")}</textarea><div class="row" style="margin-top:6px"><label class="row s" style="margin:0"><input type="checkbox" data-share="${q.id}" ${q.share_all ? "checked" : ""} style="width:auto"> Share with all bidders on this package (their name is not shown)</label>${q.answered_by ? `<span class="s dim">answered by ${H(q.answered_by)}</span>` : ""}<button class="b sm pri" data-save="${q.id}">${q.answer ? "Update answer" : "Send answer"}</button></div></div>`; }).join("") || `<div class="card dim">No questions yet.</div>`}</div>`;
   $("#body").querySelectorAll("[data-save]").forEach((b) => b.onclick = async () => { const id = b.dataset.save; await call("a_answer", { id, answer: $(`[data-ans="${id}"]`).value, share_all: $(`[data-share="${id}"]`).checked }); await refresh(); });
 }
 function bids() {
@@ -131,6 +132,15 @@ function nda() {
     <label style="margin-top:10px">Text</label><textarea id="nt" style="min-height:460px;font-size:13.5px">${H(cur)}</textarea>
     <div class="row" style="margin-top:10px"><button class="b pri" id="npub">Publish</button><span id="nmsg"></span></div></div>`;
   $("#npub").onclick = async () => { try { await call("a_nda", { version: $("#nv").value, text: $("#nt").value }); await refresh(); } catch (e) { $("#nmsg").innerHTML = `<span class="pill bad">${H(e.message)}</span>`; } };
+}
+function log() {
+  const D = S.D, co = (id) => ((D.invites.find((i) => i.id === id) || {}).bidders || {}).company || "";
+  const L = { open: "opened the link", room: "opened the bid room", nda_signed: "signed the NDA", download: "downloaded", view: "viewed", intent: "set bid intent", question: "asked a question", bid: "submitted a bid", admin: "" };
+  $("#body").innerHTML = `<div class="card scroll" style="padding:8px 12px"><table class="t"><thead><tr><th>When</th><th>Who</th><th>What</th></tr></thead><tbody>${D.events.slice(0, 400).map((e) => { const d = e.detail || {};
+    const who = e.kind === "admin" ? `<b>${H(d.by)}</b>` : H(co(e.invite_id));
+    const what = e.kind === "admin" ? `${H(String(d.a || "").replace("_", " "))}${d.company ? " · " + H(d.company) : e.invite_id ? " · " + H(co(e.invite_id)) : ""}${d.pkg ? " · " + H(pname(d.pkg)) : ""}${d.version ? " · " + H(d.version) : ""}`
+      : `${L[e.kind] || e.kind}${d.title ? " · " + H(d.title) : ""}${d.pkg ? " · " + H(pname(d.pkg)) : ""}${d.v ? " · " + (d.v === "bid" ? "will bid" : "no bid") : ""}${d.base ? " · " + money(d.base) : ""}`;
+    return `<tr><td class="s dim" style="white-space:nowrap">${H(when(e.at))}</td><td>${who}</td><td class="s">${what}</td></tr>`; }).join("") || `<tr><td colspan="3" class="dim">Nothing yet.</td></tr>`}</tbody></table></div>`;
 }
 function excel() {
   const D = S.D, wb = XLSX.utils.book_new(), add = (n, r) => XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(r), n);
